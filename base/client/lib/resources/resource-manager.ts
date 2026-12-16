@@ -13,6 +13,7 @@ import {
 import { Http, HttpClient } from "../http/index.js";
 import { AuthProvider } from "../auth/index.js";
 
+import { getResourceManagerConfig } from "./config-variables-ext.js";
 import { ServiceClient } from "./service-client.js";
 import { ResourceManagerConfig } from "./resource-manager-config.js";
 import { ResourceEndpointClient } from "./resource-endpoint-client.js";
@@ -31,7 +32,15 @@ export class ResourceManager {
     private readonly httpClient;
     private serviceClients: ServiceClient[] = [];
 
-    constructor(private config: ResourceManagerConfig, private authProvider: AuthProvider) {
+    private readonly config: ResourceManagerConfig;
+
+    constructor(options: Partial<ResourceManagerConfig>, private authProvider: AuthProvider) {
+        const defaults = options.serviceRegistryUrl === undefined ? getResourceManagerConfig() : undefined;
+        const config = this.config = {
+            serviceRegistryUrl: options.serviceRegistryUrl ?? defaults?.serviceRegistryUrl,
+            serviceRegistryAuthType: options.serviceRegistryAuthType ?? defaults?.serviceRegistryAuthType,
+            httpClientConfig: options.httpClientConfig
+        };
         if (!config.serviceRegistryUrl) {
             throw new McmaException("Missing property 'serviceRegistryUrl' in ResourceManager config");
         }

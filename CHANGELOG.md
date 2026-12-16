@@ -2,6 +2,8 @@
 
 ## 2.1.0 (unreleased)
 
+- ResourceManager and ResourceManagerProvider accept partial configuration. Worker registry variables retain provider HTTP defaults, and per-call HTTP options merge with those defaults without changing caller-owned configuration.
+
 - Security: API key rules could authorize unintended paths through substring matches. Rules now match full paths and only configured keys qualify for shared authenticated permissions. Review prefix patterns before upgrading. First-match order is preserved within each group. Set `matchMode: "any"` to opt into additive permissions. Method lists now accept multiple HTTP methods.
 
 - Security: structured messages and formatted arguments could expose credential fields. MCMA loggers now redact these fields recursively, including configured additions from `MCMA_LOG_REDACT_KEYS`. Google Cloud now uses the shared flattened event format.
