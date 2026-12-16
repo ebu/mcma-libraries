@@ -124,3 +124,13 @@ MCMA loggers replace sensitive structured values with `[REDACTED]` before format
 Set `MCMA_LOG_REDACT_KEYS=Ocp-Apim-Subscription-Key,clientSecret` before startup to add field names. This extends the defaults across the process. Exception stacks include sanitized context while the original context remains available to callers. Google Cloud uses the same flattened tracker fields as other providers.
 
 Pass structured objects to the logger. Redaction cannot recover field names from preformatted strings, arbitrary error text, raw bodies or credentials embedded in URL strings. Keep raw event logging disabled and use the API controller's request logging. Local sanitizers for these covered fields can be removed after upgrading. Retain any additional protections for application-specific data.
+
+## API key path permissions
+
+API security expressions now match the entire request path. Review existing prefix or substring rules before upgrading. For example, use `^/jobs(?:/.+)?$` to cover both `/jobs` and its descendants. Use `^/jobs$` for the collection alone. Unanchored patterns generate a warning once per distinct expression when the middleware loads its rules with a logger available.
+
+By default, the first matching path in each group determines the permitted methods. Keep specific rules before broad rules. The middleware still checks public rules first, then shared authenticated permissions and key-specific permissions for registered keys.
+
+Set `matchMode: "any"` in the middleware constructor only when permissions should be additive. A later broad rule with `ANY` can then grant methods omitted by a more specific rule. This also applies to public rules.
+
+Rules are compiled together on first use and cached for the middleware instance. Invalid expressions prevent authorization until a valid configuration loads. Recreate the instance to reload a successfully cached configuration.

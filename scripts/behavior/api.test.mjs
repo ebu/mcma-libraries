@@ -188,3 +188,59 @@ test('disabled logging skips logger lookup and custom logging replaces debug saf
     assert.equal(ctx.request.headers.Cookie, 'private');
     assert.equal(ctx.response.body, 'ok');
 });
+
+function securityCheck(rules, matchMode) {
+    const warnings = [];
+    let reads = 0;
+    const middleware = new McmaApiKeySecurityMiddleware({
+        apiSecurityConfigSecretId: 'test', matchMode,
+        secretsProvider: { async getAs() { reads++; return rules; } }
+    });
+    async function check(path, httpMethod, key) {
+        const ctx = context({ path, httpMethod, headers: key ? { 'x-mcma-api-key': key } : {} },
+            { async get() { return { warn: (...args) => warnings.push(args) }; } });
+        await middleware.execute(ctx, async () => ctx.setResponseStatusCode(200));
+        return ctx.response.statusCode;
+    }
+    return { check, warnings, reads: () => reads };
+}
+
+test('notification permissions match whole paths and compile once across concurrent requests', async () => {
+    const pattern = '/job-assignments/[^/]+/notifications';
+    const { check, warnings, reads } = securityCheck({
+        'no-auth': { [pattern]: ['POST'] }, reader: { [pattern]: ['GET', 'HEAD'] }
+    });
+    const path = '/job-assignments/a/notifications';
+    assert.deepEqual(await Promise.all([check(path, 'POST'), check(path + '-x', 'POST'),
+        check('/x' + path, 'POST'), check(path, 'HEAD', 'reader')]), [200, 401, 401, 200]);
+    assert.equal(reads(), 1);
+    assert.equal(warnings.length, 1);
+});
+
+test('overlapping permissions remain ordered unless any-match is explicitly enabled', async () => {
+    const rules = { '^/jobs/private$': ['GET'], '^/jobs(?:/.+)?$': ['POST'] };
+    for (const mode of [undefined, 'first', 'any']) {
+        const { check, warnings } = securityCheck({ reader: rules }, mode);
+        assert.equal(await check('/jobs/private', 'POST', 'reader'), mode === 'any' ? 200 : 403);
+        assert.equal(await check('/jobs/private', 'GET', 'reader'), 200);
+        assert.equal(await check('/jobs/private', 'DELETE', 'reader'), 403);
+        assert.equal(warnings.length, 0);
+    }
+});
+
+test('public alternatives stay bounded and inherited names are not valid keys', async () => {
+    const { check } = securityCheck({ 'no-auth': { '^/a|/b$': ['ANY'] }, 'valid-auth': { '^/shared$': ['GET'] } });
+    assert.equal(await check('/a', 'POST'), 200);
+    assert.equal(await check('/abc', 'POST'), 401);
+    assert.equal(await check('/x/b', 'GET'), 401);
+    assert.equal(await check('/shared', 'GET', 'constructor'), 401);
+});
+
+test('failed compilation does not cache partial permissions or prevent recovery', async () => {
+    const rules = { 'no-auth': { '^/health$': ['GET'], '[': ['POST'] } };
+    const { check, reads } = securityCheck(rules);
+    await assert.rejects(check('/health', 'GET'), SyntaxError);
+    delete rules['no-auth']['['];
+    assert.equal(await check('/health', 'GET'), 200);
+    assert.equal(reads(), 2);
+});
