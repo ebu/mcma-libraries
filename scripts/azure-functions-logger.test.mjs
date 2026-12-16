@@ -154,3 +154,12 @@ test('errors and cyclic messages remain useful diagnostics', async () => {
     assert.deepEqual(ctx.events[2].message, { bytes: 123 });
     assert.equal(cyclic.self, cyclic);
 });
+
+test('Azure Functions emits redacted request headers', async () => {
+    const provider = new AzureFunctionsLoggerProvider('worker');
+    const ctx = context('invocation');
+    await provider.runWithContext(ctx, async () => {
+        (await provider.get('request')).debug({ headers: { Authorization: 'secret-auth' } });
+    });
+    assert.equal(ctx.events[0].message.headers.Authorization, '[REDACTED]');
+});

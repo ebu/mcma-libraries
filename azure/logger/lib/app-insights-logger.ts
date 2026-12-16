@@ -2,8 +2,8 @@ import { Logger, LogEvent, McmaTrackerProperties, LogLevel, Utils } from "@mcma/
 import { Contracts, TelemetryClient, KnownSeverityLevel } from "applicationinsights";
 
 function createTraceTelemetry(logEvent: LogEvent): Contracts.TraceTelemetry {
-    const message = logEvent.message;
     const flattenedLogEvent = logEvent.flatten();
+    const message = flattenedLogEvent.message;
     delete flattenedLogEvent.message;
 
     const properties =

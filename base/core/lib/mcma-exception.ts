@@ -1,3 +1,4 @@
+import { redactLogValue } from "./logging/redact.js";
 import { Utils } from "./utils.js";
 
 export class McmaException extends Error {
@@ -16,7 +17,9 @@ export class McmaException extends Error {
         let ret = "";
 
         let c: any = this;
-        while (c) {
+        const seen = new Set<unknown>();
+        while (c && !seen.has(c)) {
+            seen.add(c);
             if (includeDetails && c.originalStack) {
                 ret += c.originalStack;
             } else if (includeDetails && c.stack) {
@@ -26,7 +29,7 @@ export class McmaException extends Error {
             }
 
             if (includeDetails && c.context) {
-                ret += "\nContext:\n" + Utils.stringify(c.context);
+                ret += "\nContext:\n" + Utils.stringify(redactLogValue(c.context));
             }
 
             if (c instanceof McmaException && c.omitCauseFromLogs) break;

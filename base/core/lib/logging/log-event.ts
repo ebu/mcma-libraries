@@ -1,6 +1,6 @@
 import * as util from "util";
 import { McmaTrackerProperties } from "../model/index.js";
-import { McmaException } from "../mcma-exception.js";
+import { redactLogValue } from "./redact.js";
 
 export class LogEvent {
 
@@ -14,14 +14,7 @@ export class LogEvent {
     }
 
     flatten(): { [key: string]: any } {
-        let message = this.message;
-        if (message instanceof Error) {
-            if (this.message.stack) {
-                message = this.message.stack;
-            } else {
-                message = this.message.toString();
-            }
-        }
+        const message = redactLogValue(this.message);
         const logEventEntry: { [key: string]: any } = {
             type: this.type,
             level: this.level,
@@ -48,9 +41,9 @@ export class LogEvent {
             return JSON.stringify(logEventEntry, null, 2);
         } catch {
             try {
-                logEventEntry.message = util.inspect(logEventEntry.message);
+                logEventEntry.message = util.inspect(logEventEntry.message, { customInspect: false });
             } catch {
-                logEventEntry.message = logEventEntry.message + "";
+                logEventEntry.message = "[Unserializable]";
             }
         }
 
