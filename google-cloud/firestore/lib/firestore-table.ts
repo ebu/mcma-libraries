@@ -79,6 +79,21 @@ export class FirestoreTable implements DocumentDatabaseTable {
         return resource;
     }
 
+    async readForUpdate<T extends Document>(id: string) {
+        const ref = this.doc<T>(id);
+        const snapshot = await ref.get();
+        if (!snapshot.exists) return null;
+        return {
+            document: snapshot.data(),
+            tryReplace: (next: T) => ref.firestore.runTransaction(async transaction => {
+                const current = await transaction.get(ref);
+                if (!current.exists || !current.updateTime.isEqual(snapshot.updateTime)) return false;
+                transaction.set(ref, next);
+                return true;
+            })
+        };
+    }
+
     async delete(id: string): Promise<void> {
         await this.doc(id).delete();
     }

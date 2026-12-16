@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 
-import { JobAssignment, JobAssignmentProperties, JobStatus, McmaTracker } from "@mcma/core";
+import { JobAssignment, JobAssignmentProperties, isFinalJobStatus, McmaTracker } from "@mcma/core";
 import { DocumentDatabaseTableProvider, getTableName } from "@mcma/data";
 import { getWorkerFunctionId, WorkerInvoker } from "@mcma/worker-invoker";
 
@@ -56,9 +56,7 @@ export class DefaultJobRouteCollection extends DefaultRouteCollection<JobAssignm
             return;
         }
 
-        if (jobAssignment.status === JobStatus.Completed ||
-            jobAssignment.status === JobStatus.Failed ||
-            jobAssignment.status === JobStatus.Canceled) {
+        if (isFinalJobStatus(jobAssignment.status)) {
             requestContext.setResponseError(HttpStatusCode.Conflict, "JobAssignment is already in a final state");
             return;
         }

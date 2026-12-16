@@ -2,6 +2,8 @@
 
 ## 2.1.0 (unreleased)
 
+- Worker updates preserve Completed, Failed and Canceled assignments. Delayed invocations skip profile execution and skipped writes send no notification. Built-in database providers reject concurrent stale replacements.
+
 - Omit HTTP transport causes and reason phrases from logged exceptions, including formatted and nested errors. Remove URL credentials and query strings from AWS region and resource lookup errors.
 - Standard log events retain tracker ID, label and string-valued custom jobId. Other custom tracker fields are no longer emitted.
 

@@ -23,6 +23,9 @@ export interface DocumentDatabaseTable {
 
     put<TDocument extends Document = Document>(id: string, resource: TDocument): Promise<TDocument>;
 
+    /** Replace only if the document still matches the read. False indicates a concurrent change. */
+    readForUpdate?<T extends Document>(id: string): Promise<{ document: T, tryReplace(next: T): Promise<boolean> } | null>;
+
     delete(id: string): Promise<void>;
 
     createMutex(mutexProperties: MutexProperties): DocumentDatabaseMutex;

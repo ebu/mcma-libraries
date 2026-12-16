@@ -1,4 +1,5 @@
-import { Job, JobAssignment, JobParameterBag, JobProfile, JobStatus, Logger, McmaException, ProblemDetail, ProblemDetailProperties, Utils } from "@mcma/core";
+import { randomUUID } from "node:crypto";
+import { isFinalJobStatus, Job, JobAssignment, JobParameterBag, JobProfile, JobStatus, Logger, McmaException, ProblemDetail, ProblemDetailProperties, Utils } from "@mcma/core";
 import { DocumentDatabaseTable } from "@mcma/data";
 import { ResourceManager } from "@mcma/client";
 
@@ -47,10 +48,7 @@ export class ProcessJobAssignmentHelper<T extends Job> {
         if (initialStatus) {
             this._jobAssignment = await this.updateJobAssignmentStatus(initialStatus);
         } else {
-            this._jobAssignment = await this.getJobAssignment();
-            if (!this._jobAssignment) {
-                throw new McmaException("JobAssignment with id '" + this.jobAssignmentDatabaseId + "' not found.");
-            }
+            this._jobAssignment = (await this.readSnapshot()).document;
         }
 
         this._job = await this.resourceManager.get<T>(this._jobAssignment.jobId);
@@ -76,85 +74,113 @@ export class ProcessJobAssignmentHelper<T extends Job> {
     }
 
     async complete(): Promise<JobAssignment> {
-        return await this.updateJobAssignment(
+        return await this.applyUpdate(
             ja => {
                 ja.status = JobStatus.Completed;
                 ja.progress = 100;
                 ja.jobOutput = this._job?.jobOutput;
             },
-            true);
+            true, JobStatus.Completed);
     }
 
     async fail(error: ProblemDetailProperties): Promise<JobAssignment> {
-        return await this.updateJobAssignment(
+        return await this.applyUpdate(
             ja => {
                 ja.status = JobStatus.Failed;
                 ja.error = new ProblemDetail(error);
                 ja.jobOutput = this._job?.jobOutput;
             },
-            true);
+            true, JobStatus.Failed);
     }
 
     async cancel(): Promise<JobAssignment> {
-        return await this.updateJobAssignment(
+        return await this.applyUpdate(
             ja => {
                 ja.status = JobStatus.Canceled;
                 ja.jobOutput = this._job?.jobOutput;
             },
-            true);
+            true, JobStatus.Canceled);
     }
 
     async updateJobAssignmentOutput(): Promise<JobAssignment> {
-        return await this.updateJobAssignment(ja => ja.jobOutput = this._job?.jobOutput, true);
+        return await this.applyUpdate(ja => ja.jobOutput = this._job?.jobOutput, true, "output");
     }
 
     async updateJobAssignmentStatus(status: JobStatus): Promise<JobAssignment> {
-        return await this.updateJobAssignment(
+        return await this.applyUpdate(
             ja => {
                 ja.status = status;
             },
-            true);
+            true, status);
     }
 
     async updateJobAssignment(update: (jobAssigment: JobAssignment) => void, sendNotification: boolean = false): Promise<JobAssignment> {
+        return this.applyUpdate(update, sendNotification, "custom update");
+    }
+
+    private async applyUpdate(update: (assignment: JobAssignment) => void, notify: boolean, attempted: string) {
         if (typeof update !== "function") {
             throw new McmaException("update must be a function that modifies the JobAssignment.");
         }
 
-        let jobAssignment = await this.getJobAssignment();
-        if (!jobAssignment) {
-            throw new McmaException("JobAssignment with id '" + this.jobAssignmentDatabaseId + "' not found.");
+        const id = this.jobAssignmentDatabaseId;
+        // Older table implementations serialize cooperating helpers independently of service locks.
+        const mutex = this.dbTable.readForUpdate ? undefined : this.dbTable.createMutex({
+            name: "mcma-worker-update:" + id, holder: randomUUID(), logger: this.logger
+        });
+        await mutex?.lock();
+        let assignment: JobAssignment;
+        try {
+            for (let conflicts = 0; ; conflicts++) {
+                const snapshot = await this.readSnapshot();
+                assignment = snapshot.document;
+                if (isFinalJobStatus(assignment.status)) {
+                    this._jobAssignment = assignment;
+                    this.logger?.info(`Skipping ${attempted} for job assignment ${id} in final state ${assignment.status}`);
+                    return assignment;
+                }
+                if (conflicts >= 10) {
+                    throw new McmaException("Too many concurrent updates to job assignment " + id);
+                }
+
+                update(assignment);
+                assignment.dateModified = new Date();
+                if (await snapshot.tryReplace(assignment)) break;
+                await Utils.sleep(10 * (conflicts + 1));
+            }
+            this._jobAssignment = assignment;
+        } finally {
+            await mutex?.unlock();
         }
 
-        update(jobAssignment);
-
-        jobAssignment.dateModified = new Date();
-        await this.dbTable.put(this.jobAssignmentDatabaseId, jobAssignment);
-
-        this._jobAssignment = jobAssignment;
-
-        if (sendNotification) {
-            await this.sendNotification();
+        if (notify && this.resourceManager && assignment.notificationEndpoint) {
+            await this.resourceManager.sendNotification(assignment);
         }
-
-        return jobAssignment;
+        return assignment;
     }
 
-    // Automatic retry as the JobAssignment may not be retrievable yet in case it's attempted to do so immediately (in a few milliseconds) after insertion.
-    private async getJobAssignment(): Promise<JobAssignment> {
-        let jobAssignment = await this.dbTable.get<JobAssignment>(this.jobAssignmentDatabaseId);
-
-        for (const timeout of [5, 10, 15]) {
-            if (jobAssignment) {
-                break;
+    private async readSnapshot() {
+        const id = this.jobAssignmentDatabaseId;
+        for (const delay of [0, 5, 10, 15]) {
+            if (delay) {
+                this.logger?.warn(`Job assignment ${id} unavailable. Retrying in ${delay} seconds`);
+                await Utils.sleep(delay * 1000);
             }
-
-            this.logger?.warn(`Failed to obtain job assignment from DynamoDB table. Trying again in ${timeout} seconds`);
-            await Utils.sleep(timeout * 1000);
-            jobAssignment = await this.dbTable.get<JobAssignment>(this.jobAssignmentDatabaseId);
+            if (this.dbTable.readForUpdate) {
+                const snapshot = await this.dbTable.readForUpdate<JobAssignment>(id);
+                if (snapshot) return snapshot;
+            } else {
+                const document = await this.dbTable.get<JobAssignment>(id);
+                if (document) return {
+                    document,
+                    tryReplace: async (next: JobAssignment) => {
+                        await this.dbTable.put(id, next);
+                        return true;
+                    }
+                };
+            }
         }
-
-        return jobAssignment;
+        throw new McmaException("JobAssignment with id '" + id + "' not found.");
     }
 
     async sendNotification(): Promise<void> {

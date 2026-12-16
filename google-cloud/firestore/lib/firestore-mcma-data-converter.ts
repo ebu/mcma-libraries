@@ -1,5 +1,5 @@
 import { Document } from "@mcma/data";
-import { DocumentData, FirestoreDataConverter, Timestamp } from "@google-cloud/firestore";
+import { DocumentData, FirestoreDataConverter, QueryDocumentSnapshot, Timestamp } from "@google-cloud/firestore";
 
 function serialize(object: any) {
     let copy: any;
@@ -38,8 +38,8 @@ function deserialize(object: any) {
 }
 
 export class FirestoreMcmaDataConverter<TDocument = Document> implements FirestoreDataConverter<TDocument> {
-    fromFirestore(documentData: DocumentData): TDocument {
-        return deserialize(documentData);
+    fromFirestore(snapshot: QueryDocumentSnapshot): TDocument {
+        return deserialize(snapshot.data());
     }
 
     toFirestore(document: TDocument): DocumentData {
