@@ -1,6 +1,6 @@
 {
     "name": "@mcma/google-cloud-logger",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Add Google Cloud Logging to your MCMA services",
     "engines": {
         "node": ">=22.0.0"
@@ -35,10 +35,10 @@
         "@google-cloud/logging": "^12.3.0"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0"
+        "@mcma/core": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
+        "@mcma/core": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }

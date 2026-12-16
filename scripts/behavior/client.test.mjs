@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AccessTokenAuthenticator, AuthProvider, HttpClient, McmaApiKeyAuthenticator, ResourceManager } from '@mcma/client';
-import { McmaException, Utils } from '@mcma/core';
+import { LogEvent, Logger, McmaException, Utils } from '@mcma/core';
 import { serve, httpConfig } from './http-fixture.mjs';
 
 test('HTTP requests resolve the URL before signing and transmit tracker and JSON data', async t => {
@@ -211,4 +211,74 @@ test('resource create, get, update, notification and delete use discovered endpo
     assert.equal(await manager.get(`${url}/empty`), null);
     await assert.rejects(manager.create({ '@type': 'Unknown' }), /Failed to find service/);
     await assert.rejects(manager.delete(42), /Unexpected input/);
+});
+
+for (const body of ['', { echoed: 'secret-auth' }]) test('HTTP error logs exclude signed credentials with ' +
+    (body ? 'an echoed response' : 'an empty response'), async t => {
+    const fixture = await serve(t, () => ({ status: 403, body }));
+    const client = new HttpClient({ async sign(config) {
+        config.headers = { Authorization: 'secret-auth', 'X-AmZ-Security-Token': 'secret-token',
+            'X-Api-Key': 'secret-key', 'X-MCMA-API-KEY': 'secret-mcma', Cookie: 'secret-cookie' };
+    } }, httpConfig);
+    await assert.rejects(client.post({ value: 'secret-body' }, fixture.url + '?X-Amz-Signature=secret-sign&sig=secret-sas'), error => {
+        const log = new LogEvent('ERROR', 200, 'client', 'id', new Date(), error).toString();
+        assert.doesNotMatch(log, /secret-/);
+        assert.match(log, /403/);
+        assert.deepEqual(error.context.response, body);
+        return true;
+    });
+    assert.equal(fixture.requests[0].headers.authorization, 'secret-auth');
+});
+
+test('HTTP diagnostics exclude raw causes and reason phrases across logging formats', async () => {
+    const records = [];
+    class Capture extends Logger {
+        writeLogEvent(event) { records.push(event.toString()); }
+    }
+    const logger = new Capture('test', 'request', { id: 'tracker', label: 'job', custom: { jobId: '123', token: 'secret-tracker' } });
+    const client = new HttpClient(undefined, { axiosConfig: { adapter: async config => {
+        throw Object.assign(new Error('secret-cause'), { config, response: {
+            status: 403, statusText: 'secret-reason', data: 'secret-data'
+        } });
+    } } });
+    await assert.rejects(client.get('https://example.invalid/jobs?sig=secret-query', {
+        headers: { Authorization: 'secret-auth' }
+    }), error => {
+        assert.equal(error.cause.message, 'secret-cause');
+        assert.equal(error.context.response, 'secret-data');
+        logger.error(error);
+        logger.error('failed %o', error);
+        logger.error({ error });
+        logger.error(new McmaException('wrapped', error));
+        for (const record of records) {
+            assert.doesNotMatch(record, /secret-/);
+            assert.match(record, /403/);
+            assert.equal(JSON.parse(record).trackerJobId, '123');
+        }
+        return true;
+    });
+});
+
+test('AWS region errors and resource lookup errors omit query credentials', async () => {
+    const { AwsV4Authenticator } = await import('@mcma/aws-client');
+    const url = 'https://example.invalid/job?sig=secret-query';
+    const region = process.env.AWS_REGION;
+    try {
+        delete process.env.AWS_REGION;
+        const auth = new AwsV4Authenticator({ credentials: { accessKeyId: 'test', secretAccessKey: 'test' } });
+        await assert.rejects(auth.sign({ method: 'GET', url }), error => {
+            assert.match(error.stack, /determine AWS region/);
+            assert.doesNotMatch(error.stack, /secret-query/);
+            return true;
+        });
+    } finally {
+        if (region !== undefined) process.env.AWS_REGION = region;
+    }
+    const manager = new ResourceManager({ serviceRegistryUrl: 'https://example.invalid' }, new AuthProvider());
+    manager.getResourceEndpointClient = async () => ({ get: async () => { throw Error('failed'); } });
+    await assert.rejects(manager.get(url), error => {
+        assert.match(error.stack, /Failed to get resource/);
+        assert.doesNotMatch(error.stack, /secret-query/);
+        return true;
+    });
 });

@@ -1,6 +1,6 @@
 {
     "name": "@mcma/api",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Node module for building APIs based on the EBU MCMA framework",
     "engines": {
         "node": ">=22.0.0"
@@ -38,18 +38,18 @@
         "uuid": "^14.0.3"
     },
     "peerDependencies": {
-        "@mcma/client": "2.0.0",
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0",
-        "@mcma/secrets": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0"
+        "@mcma/client": "2.1.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0",
+        "@mcma/secrets": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/client": "2.0.0",
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0",
-        "@mcma/secrets": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0",
+        "@mcma/client": "2.1.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0",
+        "@mcma/secrets": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0",
         "@types/node": "^22.20.5",
         "@types/pluralize": "^0.0.33"
     }

@@ -1,5 +1,6 @@
 import {
     McmaException,
+    sanitizeHttpUrl,
     McmaResource,
     McmaResourceType,
     Notification,
@@ -125,7 +126,7 @@ export class ResourceManager {
 
                 usedHttpEndpoints.push(resourceEndpoint.httpEndpoint);
             } catch (error) {
-                const wrappingError = new McmaException("Failed to retrieve '" + resourceType + "' from endpoint '" + resourceEndpoint.httpEndpoint + "'", error);
+                const wrappingError = new McmaException("Failed to retrieve '" + resourceType + "' from endpoint '" + sanitizeHttpUrl(resourceEndpoint.httpEndpoint) + "'", error);
                 errors.push(wrappingError);
                 console.error(wrappingError);
             }
@@ -167,7 +168,7 @@ export class ResourceManager {
             let response = await http.get<T>(resource);
             resolvedResource = response.data;
         } catch (error) {
-            throw new McmaException("ResourceManager: Failed to get resource from URL '" + resource + "'", error);
+            throw new McmaException("ResourceManager: Failed to get resource from URL '" + sanitizeHttpUrl(resource) + "'", error);
         }
 
         if (!resolvedResource) {
@@ -177,10 +178,10 @@ export class ResourceManager {
         let resolvedType = typeof resolvedResource;
         if (resolvedType === "object") {
             if (Array.isArray(resolvedResource)) {
-                throw new McmaException("ResourceManager: Resource at '" + resource + "' has illegal type 'Array'");
+                throw new McmaException("ResourceManager: Resource at '" + sanitizeHttpUrl(resource) + "' has illegal type 'Array'");
             }
         } else {
-            throw new McmaException("ResourceManager: Resource at '" + resource + "' has illegal type '" + resolvedType + "'");
+            throw new McmaException("ResourceManager: Resource at '" + sanitizeHttpUrl(resource) + "' has illegal type '" + resolvedType + "'");
         }
 
         return resolvedResource;

@@ -1,6 +1,6 @@
 {
     "name": "@mcma/aws-secrets-manager",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Use AWS Secrets Manager in a MCMA environment",
     "engines": {
         "node": ">=22.0.0"
@@ -35,7 +35,7 @@
         "@aws-sdk/client-secrets-manager": "^3.1152.0"
     },
     "peerDependencies": {
-        "@mcma/secrets": "2.0.0"
+        "@mcma/secrets": "2.1.0"
     },
     "devDependencies": {
         "@types/node": "^22.20.5"

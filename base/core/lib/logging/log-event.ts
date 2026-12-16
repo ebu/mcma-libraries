@@ -33,21 +33,10 @@ export class LogEvent {
             trackerLabel: this.tracker?.label,
         };
 
-        if (this.tracker?.custom) {
-            for (const key of Object.keys(this.tracker?.custom)) {
-                const trackerCustomKey = key.substring(0, 1).toUpperCase() + key.substring(1);
-                const trackerCustomValue = this.tracker?.custom[key];
-
-                switch (trackerCustomKey) {
-                    case "Id":
-                    case "Label":
-                        logEventEntry["trackerCustom" + trackerCustomKey] = trackerCustomValue;
-                        break;
-                    default:
-                        logEventEntry["tracker" + trackerCustomKey] = trackerCustomValue;
-                        break;
-                }
-            }
+        // Custom tracker fields can originate in untrusted request bodies.
+        const jobId = this.tracker?.custom?.jobId;
+        if (typeof jobId === "string") {
+            logEventEntry.trackerJobId = jobId;
         }
 
         return logEventEntry;

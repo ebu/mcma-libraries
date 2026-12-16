@@ -1,6 +1,6 @@
 {
     "name": "@mcma/client",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Node module with classes and functions used to access services in an MCMA environment",
     "engines": {
         "node": ">=22.0.0"
@@ -33,12 +33,12 @@
         "axios": "^1.20.0"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/secrets": "2.0.0"
+        "@mcma/core": "2.1.0",
+        "@mcma/secrets": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/secrets": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/secrets": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }

@@ -82,3 +82,27 @@ Use **Re-run failed jobs** on the original staging run to preserve its tested ar
 Finalization rejects dry runs, unsuccessful runs, other workflows/repositories/branches, missing approvals, mismatched artifacts, and conflicting tags. If you finalize too early, finish approvals, allow registry metadata to propagate, and rerun the failed finalization job. Registry/authentication errors are never treated as missing packages. Retrying finalization reuses an existing matching tag/release. Artifacts are retained for 30 days; complete or recover the release within that period. Do not start a fresh staging run for the same version to work around missing or conflicting artifacts.
 
 After 2.0.0 is published, update Cloud Storage Service to the published packages and remove its temporary local MCMA integration. Its Gradle dependency-loading mechanism for application-local libraries remains separate from this repository's npm workspace.
+
+## HTTP request logging
+
+With a logger provider, the AWS, Azure and Google Cloud API controllers log one debug entry before middleware runs. Remove any separate logging of raw events, requests and invocation contexts in your handlers. The library cannot redact those calls.
+
+Omit `requestLogging` for the default, set it to `false` to disable the entry, or provide a synchronous or asynchronous callback to replace it.
+
+```ts
+const controller = new ApiGatewayApiController({
+    routes,
+    loggerProvider,
+    requestLogging: (logger, request) => {
+        logger.debug({ method: request.httpMethod, path: request.path });
+    }
+});
+```
+
+The shared `McmaApiController` accepts the same option as its third constructor argument. The callback receives a copy with `id`, `httpMethod`, `path` and `headers`. Only Accept, Content-Type, Content-Length and Content-Encoding retain their values. Keep secrets out of path segments. Request bodies, tracker metadata, query parameters and raw platform objects are excluded. Logging failures do not prevent routing.
+
+HTTP client errors use the same header policy and omit URL credentials, query strings and fragments. A custom `sanitizeHeadersOnError` can remove additional details before the default policy runs. The original cause and response data remain available to application code. Avoid logging them separately.
+
+HTTP client failures retain the original cause for code that needs it. Standard MCMA error logging, including nested and formatted HTTP errors, omits the transport cause, response body and reason phrase. Do not separately log raw causes, credentials, or signed URLs.
+
+Standard log events retain tracker ID, label and the string-valued custom field `jobId`. Other custom tracker fields remain available to application code but are omitted from log output. Use only non-sensitive correlation values in these retained fields.

@@ -3,7 +3,7 @@ import { AwsCredentialIdentity, Provider } from "@aws-sdk/types";
 import { fromEnv } from "@aws-sdk/credential-providers";
 import { Method } from "axios";
 import { HttpRequestConfig } from "@mcma/client";
-import { McmaException } from "@mcma/core";
+import { McmaException, sanitizeHttpUrl } from "@mcma/core";
 
 const AWS_SHA_256 = "AWS4-HMAC-SHA256";
 const AWS4_REQUEST = "aws4_request";
@@ -41,7 +41,7 @@ async function resolveRegion(requestUrl: URL, config: AwsV4Config): Promise<stri
     const region = resolvedRegion ?? getRegionFromUrl(requestUrl) ?? config.region ?? process.env.AWS_REGION;
 
     if (!region) {
-        throw new McmaException(`AwsV4Authenticator: Failed to determine AWS region for URL '${requestUrl.toString()}'`);
+        throw new McmaException(`AwsV4Authenticator: Failed to determine AWS region for URL '${sanitizeHttpUrl(requestUrl.toString())}'`);
     }
 
     return region;
