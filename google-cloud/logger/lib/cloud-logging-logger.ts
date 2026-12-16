@@ -36,7 +36,7 @@ function convertToCloudLogEntry(logEvent: LogEvent): Entry {
     return new Entry({
         severity: convertToCloudLogSeverity(logEvent.level),
         timestamp: logEvent.timestamp,
-        jsonPayload: objToStruct(logEvent, {
+        jsonPayload: objToStruct(JSON.parse(logEvent.toString()), {
             removeCircular: true,
             stringify: true,
         })

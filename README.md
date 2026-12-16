@@ -116,3 +116,11 @@ Existing checks around `complete()` and `fail()` can stay but are unnecessary fo
 DynamoDB, Cosmos DB and Firestore use conditional replacement. Custom update callbacks can run again after a conflict, so only change the supplied assignment and keep external side effects outside the callback. Custom tables without `readForUpdate` use a separate `mcma-worker-update:` mutex, allowing callers to retain their existing assignment lock. This fallback requires consistent reads and all writers using the same locking protocol.
 
 Notifications follow successful writes. A delivery failure cannot change an already final result. Repeating the transition does not resend a notification. Use `sendNotification()` explicitly for delivery retries.
+
+## Credential redaction
+
+MCMA loggers replace sensitive structured values with `[REDACTED]` before formatting, including nested objects, arrays and exception contexts. Matching ignores case. Defaults include Authorization, Proxy-Authorization, X-Api-Key, X-Mcma-Api-Key, X-Amz-Security-Token, Cookie, Cookies, Set-Cookie, apiKey, access_token, accessToken, password, secretAccessKey and sessionToken.
+
+Set `MCMA_LOG_REDACT_KEYS=Ocp-Apim-Subscription-Key,clientSecret` before startup to add field names. This extends the defaults across the process. Exception stacks include sanitized context while the original context remains available to callers. Google Cloud uses the same flattened tracker fields as other providers.
+
+Pass structured objects to the logger. Redaction cannot recover field names from preformatted strings, arbitrary error text, raw bodies or credentials embedded in URL strings. Keep raw event logging disabled and use the API controller's request logging. Local sanitizers for these covered fields can be removed after upgrading. Retain any additional protections for application-specific data.

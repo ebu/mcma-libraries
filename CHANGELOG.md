@@ -2,6 +2,9 @@
 
 ## 2.1.0 (unreleased)
 
+- Security: structured messages and formatted arguments could expose credential fields. MCMA loggers now redact these fields recursively, including configured additions from `MCMA_LOG_REDACT_KEYS`. Google Cloud now uses the shared flattened event format.
+- Security: exception stacks previously included unfiltered context. Stacks and detailed cause chains now include redacted copies while preserving the original context for callers.
+
 - Worker updates preserve Completed, Failed and Canceled assignments. Delayed invocations skip profile execution and skipped writes send no notification. Built-in database providers reject concurrent stale replacements.
 
 - Omit HTTP transport causes and reason phrases from logged exceptions, including formatted and nested errors. Remove URL credentials and query strings from AWS region and resource lookup errors.

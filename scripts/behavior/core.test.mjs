@@ -88,3 +88,14 @@ test('exception details preserve the cause and handle cyclic diagnostic context'
     assert.match(error.toString(true), /job-1/);
     assert.equal(context.self, context);
 });
+
+test('Google Cloud receives sanitized messages without raw tracker metadata', async () => {
+    const { CloudLoggingLogger } = await import('@mcma/google-cloud-logger');
+    let entry;
+    const logger = new CloudLoggingLogger({ write(value) { entry = value; } }, 'test', 'request',
+        { id: 'tracker', label: 'job', custom: { token: 'secret-tracker' } });
+    logger.info({ headers: { authorization: 'secret-auth' } });
+    const output = JSON.stringify(entry.metadata.jsonPayload);
+    assert.match(output, /REDACTED/);
+    assert.doesNotMatch(output, /secret-/);
+});

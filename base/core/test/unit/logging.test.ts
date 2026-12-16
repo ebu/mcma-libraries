@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ConsoleLogger, LogEvent, Logger, LogLevel } from "../../dist/index.js";
+import { ConsoleLogger, LogEvent, Logger, LogLevel, McmaException } from "../../dist/index.js";
 
 class CapturingLogger extends Logger {
     events: LogEvent[] = [];
@@ -79,4 +79,56 @@ test("console logger emits valid JSON to the appropriate stream", t => {
     assert.equal(stderr.mock.callCount(), 1);
     assert.equal(JSON.parse(stdout.mock.calls[0].arguments[0]).message.jobId, "job-1");
     assert.equal(JSON.parse(stderr.mock.calls[0].arguments[0]).level, LogLevel.Error);
+});
+
+test("credential fields are masked before serialization and formatting", () => {
+    const logger = new CapturingLogger();
+    const headers = Object.freeze({ "X-MCMA-API-KEY": "secret-api", Authorization: "secret-auth",
+        "x-api-key": "secret-key", "Proxy-Authorization": "secret-proxy", "X-Amz-Security-Token": "secret-token",
+        "Set-Cookie": ["secret-cookie"], Cookie: "secret-cookie", Accept: "text/plain" });
+    const input = { multiValueHeaders: headers, nested: [{ toJSON: () => ({ config: { headers } }) }] };
+    logger.info(input);
+    logger.error("failed %j %o", input, input);
+    logger.warn({ input }, headers);
+    for (const event of logger.events) {
+        assert.doesNotMatch(event.toString(), /secret-/);
+        assert.match(event.toString(), /REDACTED/);
+        assert.match(event.toString(), /text\/plain/);
+    }
+    assert.equal(logger.events[0].flatten().message.nested[0].config.headers.Authorization, "[REDACTED]");
+    assert.equal(headers.Authorization, "secret-auth");
+});
+
+test("configured keys extend default redaction through wrapped exceptions", () => {
+    const previous = process.env.MCMA_LOG_REDACT_KEYS;
+    try {
+        process.env.MCMA_LOG_REDACT_KEYS = " Ocp-Apim-Subscription-Key, clientSecret ";
+        const context = { headers: { "ocp-apim-subscription-key": "secret-extra", authorization: "secret-auth" },
+            ClientSecret: "secret-client", status: 403 };
+        const cause = new McmaException("inner", undefined, context);
+        const outer = new McmaException("outer", cause, { nested: context });
+        const logger = new CapturingLogger();
+        logger.error(outer);
+        logger.error("failure %o", outer);
+        logger.error({ outer });
+        for (const value of [cause.stack!, outer.stack!, outer.toString(true), ...logger.events.map(e => e.toString())]) {
+            assert.doesNotMatch(value, /secret-/);
+            assert.match(value, /403/);
+        }
+        assert.equal(cause.context, context);
+        assert.equal(context.ClientSecret, "secret-client");
+    } finally {
+        if (previous === undefined) delete process.env.MCMA_LOG_REDACT_KEYS;
+        else process.env.MCMA_LOG_REDACT_KEYS = previous;
+    }
+});
+
+test("circular fallback and throwing serializers cannot restore credential values", () => {
+    const logger = new CapturingLogger();
+    const cyclic: any = { Cookie: "secret-cookie", jobId: "job-1" };
+    cyclic.self = cyclic;
+    logger.debug(cyclic);
+    logger.debug({ toJSON() { throw Error("secret-serializer"); }, authorization: "secret-auth" });
+    assert.match(logger.events[0].toString(), /Circular/);
+    for (const event of logger.events) assert.doesNotMatch(event.toString(), /secret-/);
 });

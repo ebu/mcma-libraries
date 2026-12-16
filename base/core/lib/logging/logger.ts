@@ -1,3 +1,4 @@
+import { redactLogValue } from "./redact.js";
 import * as util from "util";
 import { v4 as uuidv4 } from "uuid";
 
@@ -61,7 +62,7 @@ export abstract class Logger implements Logger {
     protected buildLogEvent(level: number, type: string, message: any, ...optionalParams: any[]): LogEvent {
         if (optionalParams.length) {
             if (typeof message === "string") {
-                message = util.format(message, ...optionalParams);
+                message = util.format(message, ...optionalParams.map(redactLogValue));
             } else {
                 message = [message, ...optionalParams];
             }
