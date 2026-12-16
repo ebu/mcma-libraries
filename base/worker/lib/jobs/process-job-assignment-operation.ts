@@ -1,4 +1,4 @@
-import { ConfigVariables, Job, JobStatus, McmaException, McmaResourceType, ProblemDetail, Utils } from "@mcma/core";
+import { isFinalJobStatus, ConfigVariables, Job, JobStatus, McmaException, McmaResourceType, ProblemDetail, Utils } from "@mcma/core";
 import { getTableName } from "@mcma/data";
 import { ProcessJobAssignmentHelper } from "./process-job-assignment-helper.js";
 import { ProviderCollection } from "../provider-collection.js";
@@ -61,6 +61,11 @@ export class ProcessJobAssignmentOperation<T extends Job> {
             workerRequest.logger?.info("Initializing job helper...");
 
             await jobAssignmentHelper.initialize(this.initialJobStatus);
+
+            if (isFinalJobStatus(jobAssignmentHelper.jobAssignment.status)) {
+                workerRequest.logger?.info(`Skipping handler for job assignment ${jobAssignmentHelper.jobAssignmentDatabaseId} in final state ${jobAssignmentHelper.jobAssignment.status}`);
+                return;
+            }
 
             workerRequest.logger?.info("Validating job...");
 

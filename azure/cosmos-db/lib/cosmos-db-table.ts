@@ -121,6 +121,28 @@ export class CosmosDbTable implements DocumentDatabaseTable {
         });
     }
 
+    async readForUpdate<T extends Document>(id: string) {
+        const { partitionKey, guid } = parsePartitionKeyAndGuid(id);
+        const item = this.container.item(guid, partitionKey);
+        const snapshot = await item.read();
+        if (snapshot.statusCode === 404) return null;
+        if (!snapshot.etag) throw new McmaException("Missing ETag for conditional replacement");
+        return {
+            document: deserialize(snapshot.resource.resource) as T,
+            tryReplace: async (next: T) => {
+                try {
+                    await item.replace({ id: guid, [this.partitionKeyName]: partitionKey, resource: next }, {
+                        accessCondition: { type: "IfMatch", condition: snapshot.etag }
+                    });
+                    return true;
+                } catch (error) {
+                    if (error.code === 412 || error.statusCode === 412) return false;
+                    throw error;
+                }
+            }
+        };
+    }
+
     async delete(id: string): Promise<void> {
         return await this.withRetry(async () => {
             const { partitionKey, guid } = parsePartitionKeyAndGuid(id);

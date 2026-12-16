@@ -106,3 +106,13 @@ HTTP client errors use the same header policy and omit URL credentials, query st
 HTTP client failures retain the original cause for code that needs it. Standard MCMA error logging, including nested and formatted HTTP errors, omits the transport cause, response body and reason phrase. Do not separately log raw causes, credentials, or signed URLs.
 
 Standard log events retain tracker ID, label and the string-valued custom field `jobId`. Other custom tracker fields remain available to application code but are omitted from log output. Use only non-sensitive correlation values in these retained fields.
+
+## Job assignment updates
+
+The worker treats Completed, Failed and Canceled as final. A late update returns the stored assignment and refreshes the helper's `jobAssignment` without writing or notifying. Initialization still loads the job and profile. A delayed operation skips validation and the profile handler when it sees a final assignment.
+
+Existing checks around `complete()` and `fail()` can stay but are unnecessary for protecting stored state. Keep cancellation checks around external work that should stop early. Use the helper for all assignment updates. Direct unconditional database writes bypass this protection.
+
+DynamoDB, Cosmos DB and Firestore use conditional replacement. Custom update callbacks can run again after a conflict, so only change the supplied assignment and keep external side effects outside the callback. Custom tables without `readForUpdate` use a separate `mcma-worker-update:` mutex, allowing callers to retain their existing assignment lock. This fallback requires consistent reads and all writers using the same locking protocol.
+
+Notifications follow successful writes. A delivery failure cannot change an already final result. Repeating the transition does not resend a notification. Use `sendNotification()` explicitly for delivery retries.

@@ -166,7 +166,7 @@ export class DynamoDbTable implements DocumentDatabaseTable {
         };
     }
 
-    async get<TDocument extends Document = Document>(id: string): Promise<TDocument> {
+    private async readResource(id: string, consistentRead?: boolean) {
         const { partitionKey, sortKey } = parsePartitionAndSortKeys(id);
         const params: GetCommandInput = {
             TableName: this.tableDescription.tableName,
@@ -174,15 +174,42 @@ export class DynamoDbTable implements DocumentDatabaseTable {
                 [this.tableDescription.keyNames.partition]: partitionKey,
                 [this.tableDescription.keyNames.sort]: sortKey
             },
-            ConsistentRead: this.options?.consistentGet
+            ConsistentRead: consistentRead
         };
 
         const data = await this.docClient.send(new GetCommand(params));
 
-        return data?.Item?.resource ? this.deserialize(data.Item.resource) : null;
+        return data?.Item?.resource;
     }
 
-    async put<TDocument extends Document = Document>(id: string, resource: TDocument): Promise<TDocument> {
+    async get<TDocument extends Document = Document>(id: string): Promise<TDocument> {
+        const resource = await this.readResource(id, this.options?.consistentGet);
+        return resource ? this.deserialize(resource) : null;
+    }
+
+    async readForUpdate<T extends Document>(id: string) {
+        const original = await this.readResource(id, true);
+        if (!original) return null;
+        return {
+            document: this.deserialize(original) as T,
+            tryReplace: async (next: T) => {
+                try {
+                    await this.docClient.send(new PutCommand({
+                        ...this.putParams(id, next),
+                        ConditionExpression: "#resource = :original",
+                        ExpressionAttributeNames: { "#resource": "resource" },
+                        ExpressionAttributeValues: { ":original": original }
+                    }));
+                    return true;
+                } catch (error) {
+                    if (error.name === "ConditionalCheckFailedException") return false;
+                    throw error;
+                }
+            }
+        };
+    }
+
+    private putParams(id: string, resource: Document): PutCommandInput {
         const { partitionKey, sortKey } = parsePartitionAndSortKeys(id);
         const serializedResource = this.serialize(resource);
 
@@ -198,10 +225,14 @@ export class DynamoDbTable implements DocumentDatabaseTable {
             }
         }
 
-        const params: PutCommandInput = {
+        return {
             TableName: this.tableDescription.tableName,
             Item: item
         };
+    }
+
+    async put<TDocument extends Document = Document>(id: string, resource: TDocument): Promise<TDocument> {
+        const params = this.putParams(id, resource);
         try {
             await this.docClient.send(new PutCommand(params));
         } catch (error) {

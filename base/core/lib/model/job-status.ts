@@ -9,3 +9,7 @@ export enum JobStatus {
     Failed = "Failed",
     Canceled = "Canceled",
 }
+
+export function isFinalJobStatus(status: JobStatus): boolean {
+    return status === JobStatus.Completed || status === JobStatus.Failed || status === JobStatus.Canceled;
+}
