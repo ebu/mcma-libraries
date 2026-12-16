@@ -1,6 +1,6 @@
 {
     "name": "@mcma/azure-queue-worker-invoker",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Invoke MCMA Worker functions on Azure using Azure Queue Storage",
     "engines": {
         "node": ">=22.0.0"
@@ -37,13 +37,13 @@
         "@azure/storage-queue": "^12.32.0"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0"
+        "@mcma/core": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0"
     },
     "devDependencies": {
         "@azure/functions": "^4.16.5",
-        "@mcma/core": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }

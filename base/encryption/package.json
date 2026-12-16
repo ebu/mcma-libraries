@@ -1,6 +1,6 @@
 {
     "name": "@mcma/encryption",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Encryption algorithms used in the EBU MCMA framework. Wraps the jsbn library from Tom Wu (http://www-cs-students.stanford.edu/~tjw/jsbn/).",
     "engines": {
         "node": ">=22.0.0"
@@ -30,10 +30,10 @@
     },
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "devDependencies": {
-        "@mcma/core": "2.0.0",
+        "@mcma/core": "2.1.0",
         "@types/node": "^22.20.5"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0"
+        "@mcma/core": "2.1.0"
     }
 }

@@ -19,7 +19,7 @@ test("structured logging preserves nested diagnostics, dates, URLs, and inputs",
     assert.equal(output.requestId, "request-1");
     assert.equal(output.trackerId, "tracker-1");
     assert.equal(output.trackerJobId, "job-1");
-    assert.equal(output.trackerCustomId, "custom-id");
+    assert.equal(output.trackerCustomId, undefined);
     assert.equal(JSON.stringify(message), before);
 });
 

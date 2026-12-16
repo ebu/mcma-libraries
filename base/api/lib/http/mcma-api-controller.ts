@@ -3,7 +3,17 @@ import { McmaApiRouteCollection } from "../routing/index.js";
 import { McmaApiRequestContext } from "./mcma-api-request-context.js";
 import { McmaApiError } from "./mcma-api-error.js";
 import { McmaApiMiddleware } from "./mcma-api-middleware.js";
-import { Utils } from "@mcma/core";
+import { Logger, Utils, sanitizeHttpHeaders, sanitizeHttpUrl } from "@mcma/core";
+
+export interface McmaRequestLog {
+    id: string;
+    httpMethod: string;
+    path: string;
+    headers: Record<string, string>;
+}
+
+/** Default: debug logging. A callback replaces the default and receives only diagnostic fields. */
+export type McmaRequestLogging = boolean | ((logger: Logger, request: McmaRequestLog) => void | Promise<void>);
 
 function getDefaultResponseHeaders() {
     return {
@@ -16,7 +26,8 @@ function getDefaultResponseHeaders() {
 export class McmaApiController {
     private readonly pipeline: (requestContext: McmaApiRequestContext) => Promise<void>;
 
-    constructor(private readonly routes?: McmaApiRouteCollection, middleware?: McmaApiMiddleware[]) {
+    constructor(private readonly routes?: McmaApiRouteCollection, middleware?: McmaApiMiddleware[],
+                private readonly requestLogging: McmaRequestLogging = true) {
         this.routes = this.routes || new McmaApiRouteCollection();
 
         this.pipeline = this.processRoute.bind(this);
@@ -36,6 +47,7 @@ export class McmaApiController {
         const response = requestContext.response;
 
         response.headers = getDefaultResponseHeaders();
+        await this.logRequest(requestContext);
 
         try {
             await this.pipeline(requestContext);
@@ -50,6 +62,24 @@ export class McmaApiController {
                 message: error.message,
                 path: request.path
             });
+        }
+    }
+
+    private async logRequest(context: McmaApiRequestContext): Promise<void> {
+        if (!this.requestLogging) return;
+        try {
+            // Tracker metadata can contain arbitrary values from the body or headers.
+            const logger = await context.getLogger(false);
+            if (!logger) return;
+            const { id, httpMethod, path, headers } = context.request;
+            const details = { id, httpMethod, path: sanitizeHttpUrl(path), headers: sanitizeHttpHeaders(headers) };
+            if (typeof this.requestLogging === "function") {
+                await this.requestLogging(logger, details);
+            } else {
+                logger.debug(details);
+            }
+        } catch {
+            // Logging must not interrupt routing or expose the failed callback's input.
         }
     }
 

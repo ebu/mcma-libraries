@@ -3,7 +3,7 @@ import { Utils } from "./utils.js";
 export class McmaException extends Error {
     public originalStack: string;
 
-    constructor(public message: string, public cause?: Error, public context?: any) {
+    constructor(public message: string, public cause?: Error, public context?: any, private readonly omitCauseFromLogs = false) {
         super(message);
         this.cause = cause;
         this.context = context;
@@ -29,6 +29,7 @@ export class McmaException extends Error {
                 ret += "\nContext:\n" + Utils.stringify(c.context);
             }
 
+            if (c instanceof McmaException && c.omitCauseFromLogs) break;
             c = c.cause;
             if (c) {
                 ret += "\nCaused by:\n";

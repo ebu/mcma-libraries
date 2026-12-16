@@ -1,4 +1,4 @@
-import { McmaApiController, McmaApiRouteCollection, McmaApiRequestContext, McmaApiRequest, McmaApiMiddleware } from "@mcma/api";
+import { McmaApiController, McmaApiRouteCollection, McmaApiRequestContext, McmaApiRequest, McmaApiMiddleware, McmaRequestLogging } from "@mcma/api";
 import { v4 as uuid } from "uuid";
 import { Request, Response } from "express";
 import { IncomingHttpHeaders } from "http";
@@ -25,6 +25,7 @@ export interface HttpFunctionApiControllerConfig {
     loggerProvider?: LoggerProvider;
     configVariables?: ConfigVariables;
     middleware?: McmaApiMiddleware[];
+    requestLogging?: McmaRequestLogging;
 }
 
 export class HttpFunctionApiController {
@@ -48,7 +49,7 @@ export class HttpFunctionApiController {
             this.config.configVariables = ConfigVariables.getInstance();
         }
 
-        this.apiController = new McmaApiController(this.config.routes, this.config.middleware);
+        this.apiController = new McmaApiController(this.config.routes, this.config.middleware, this.config.requestLogging);
     }
 
     async handleRequest(request: Request, response: Response): Promise<void> {

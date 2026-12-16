@@ -1,6 +1,6 @@
 {
     "name": "@mcma/google-cloud-pubsub-worker-invoker",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Invoke MCMA worker functions hosted on Google Cloud via Cloud Tasks",
     "engines": {
         "node": ">=22.0.0"
@@ -37,12 +37,12 @@
         "@google-cloud/pubsub": "^6.3.0"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0"
+        "@mcma/core": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }

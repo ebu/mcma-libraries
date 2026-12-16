@@ -150,3 +150,41 @@ test('tracker precedence is header, query, then body, with malformed headers fal
     assert.equal((await ctx.getTracker()).id, 'body');
     assert.equal(warnings.length, 1);
 });
+
+test('request logging excludes raw inputs and does not change the routed request', async () => {
+    const logs = [];
+    const provider = { get: async (id, tracker) => ({ debug: details => logs.push({ id, tracker, details }) }) };
+    const ctx = context({
+        headers: { Authorization: 'secret-auth', 'x-custom': 'secret-custom', Accept: 'application/json' },
+        body: { tracker: { id: 'secret-tracker' } }, originalRequest: { cookies: ['secret-cookie'] },
+        queryStringParameters: { sig: 'secret-query' }
+    }, provider);
+    const routes = new McmaApiRouteCollection().addRoute('GET', '/jobs/{id}', async c => {
+        c.setResponseBody(c.request.headers.Authorization);
+    });
+    await new McmaApiController(routes).handleRequest(ctx);
+    assert.equal(ctx.response.body, 'secret-auth');
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].details.headers.Accept, 'application/json');
+    assert.equal(logs[0].details.path, '/jobs/123');
+    assert.doesNotMatch(JSON.stringify(logs), /secret-/);
+});
+
+test('disabled logging skips logger lookup and custom logging replaces debug safely', async () => {
+    let calls = 0;
+    const provider = { get: async () => { calls++; return { debug: () => calls++ }; } };
+    const routes = new McmaApiRouteCollection().addRoute('GET', '/jobs/{id}', async c => c.setResponseBody('ok'));
+    await new McmaApiController(routes, [], false).handleRequest(context({}, provider));
+    assert.equal(calls, 0);
+    const ctx = context({ headers: { Cookie: 'private' } }, provider);
+    let observed;
+    await new McmaApiController(routes, [], async (logger, details) => {
+        observed = JSON.stringify(details);
+        details.headers.Cookie = 'changed';
+        throw new Error('logging failed');
+    }).handleRequest(ctx);
+    assert.equal(calls, 1);
+    assert.doesNotMatch(observed, /private/);
+    assert.equal(ctx.request.headers.Cookie, 'private');
+    assert.equal(ctx.response.body, 'ok');
+});

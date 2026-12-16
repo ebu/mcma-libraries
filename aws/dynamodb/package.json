@@ -1,6 +1,6 @@
 {
     "name": "@mcma/aws-dynamodb",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Node module with code for using DynamoDB as the backing data storage for MCMA API handlers and workers.",
     "engines": {
         "node": ">=22.0.0"
@@ -37,12 +37,12 @@
         "@aws-sdk/util-dynamodb": "^3.996.9"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0"
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0",
         "@types/jsonpath": "0.2.4",
         "@types/node": "^22.20.5"
     }

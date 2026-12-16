@@ -2,7 +2,7 @@ import { URL } from "url";
 import * as fs from "fs";
 import { HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { ConfigVariables, LoggerProvider, McmaException } from "@mcma/core";
-import { McmaApiController, McmaApiRequest, McmaApiRequestContext, McmaApiRouteCollection, McmaApiMiddleware } from "@mcma/api";
+import { McmaApiController, McmaApiRequest, McmaApiRequestContext, McmaApiRouteCollection, McmaApiMiddleware, McmaRequestLogging } from "@mcma/api";
 
 function getPath(req: HttpRequest): string {
     const hostJson = JSON.parse(fs.readFileSync("host.json", "utf-8"));
@@ -18,7 +18,7 @@ function getPath(req: HttpRequest): string {
 
     const requestUrl = new URL(req.url);
     if (!requestUrl.pathname.startsWith(routePrefix)) {
-        throw new McmaException(`Received request for url ${req.url} with unexpected path ${requestUrl.pathname}. Expected path to be prefixed with ${routePrefix}`);
+        throw new McmaException(`Received request for unexpected path ${requestUrl.pathname}. Expected path to be prefixed with ${routePrefix}`);
     }
 
     return requestUrl.pathname.substring(routePrefix.length);
@@ -29,6 +29,7 @@ export interface AzureFunctionApiControllerConfig {
     loggerProvider?: LoggerProvider;
     configVariables?: ConfigVariables;
     middleware?: McmaApiMiddleware[];
+    requestLogging?: McmaRequestLogging;
 }
 
 export class AzureFunctionApiController {
@@ -52,7 +53,7 @@ export class AzureFunctionApiController {
             this.config.configVariables = ConfigVariables.getInstance();
         }
 
-        this.apiController = new McmaApiController(this.config.routes, this.config.middleware);
+        this.apiController = new McmaApiController(this.config.routes, this.config.middleware, this.config.requestLogging);
     }
 
     async handleRequest(req: HttpRequest, context: Pick<InvocationContext, "invocationId">): Promise<HttpResponseInit> {

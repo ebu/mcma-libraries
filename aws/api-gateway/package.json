@@ -1,6 +1,6 @@
 {
     "name": "@mcma/aws-api-gateway",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Node module with code for using AWS's API Gateway as an entry point to an MCMA API handler.",
     "engines": {
         "node": ">=22.0.0"
@@ -33,16 +33,16 @@
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "dependencies": {},
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/api": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/api": "2.1.0",
         "@types/aws-lambda": "^8.10.164"
     },
     "devDependencies": {
-        "@mcma/api": "2.0.0",
-        "@mcma/client": "2.0.0",
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0",
-        "@mcma/worker-invoker": "2.0.0",
+        "@mcma/api": "2.1.0",
+        "@mcma/client": "2.1.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0",
+        "@mcma/worker-invoker": "2.1.0",
         "@types/aws-lambda": "^8.10.164",
         "@types/node": "^22.20.5",
         "@types/uri-templates": "^0.1.34"

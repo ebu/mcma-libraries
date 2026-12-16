@@ -1,6 +1,6 @@
 {
     "name": "@mcma/azure-cosmos-db",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Add Cosmos DB as a backing data store for your MCMA services",
     "engines": {
         "node": ">=22.0.0"
@@ -35,12 +35,12 @@
         "@azure/cosmos": "^4.10.1"
     },
     "peerDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0"
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
-        "@mcma/data": "2.0.0",
+        "@mcma/core": "2.1.0",
+        "@mcma/data": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }

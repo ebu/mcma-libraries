@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+- Omit HTTP transport causes and reason phrases from logged exceptions, including formatted and nested errors. Remove URL credentials and query strings from AWS region and resource lookup errors.
+- Standard log events retain tracker ID, label and string-valued custom jobId. Other custom tracker fields are no longer emitted.
+
+- AWS, Azure and Google Cloud API controllers now log request metadata at debug level. Remove application logging of raw events and contexts when upgrading.
+- Set `requestLogging` to `false` or supply a replacement callback. See the README for the fields available.
+- HTTP errors omit request and response bodies, credentials and query strings from their diagnostic context in logs. Response data remains accessible as `error.context.response` but is no longer enumerable.
+
 ## 2.0.0
 
 ### Breaking changes

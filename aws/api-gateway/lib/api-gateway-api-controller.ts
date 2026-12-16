@@ -1,5 +1,5 @@
 import { ConfigVariables, LoggerProvider } from "@mcma/core";
-import { McmaApiController, McmaApiRequest, McmaApiRequestContext, McmaApiRouteCollection, McmaApiMiddleware } from "@mcma/api";
+import { McmaApiController, McmaApiRequest, McmaApiRequestContext, McmaApiRouteCollection, McmaApiMiddleware, McmaRequestLogging } from "@mcma/api";
 import { APIGatewayProxyEvent, APIGatewayProxyEventV2, APIGatewayProxyResult, APIGatewayProxyResultV2, Context } from "aws-lambda";
 
 function isAPIGatewayProxyEvent(x: any): x is APIGatewayProxyEvent {
@@ -11,6 +11,7 @@ export interface ApiGatewayApiControllerConfig {
     loggerProvider?: LoggerProvider;
     configVariables?: ConfigVariables;
     middleware?: McmaApiMiddleware[];
+    requestLogging?: McmaRequestLogging;
     includeStageInPath?: boolean;
 }
 
@@ -35,7 +36,7 @@ export class ApiGatewayApiController {
             this.config.configVariables = ConfigVariables.getInstance();
         }
 
-        this.apiController = new McmaApiController(this.config.routes, this.config.middleware);
+        this.apiController = new McmaApiController(this.config.routes, this.config.middleware, this.config.requestLogging);
     }
 
     async handleRequest(event: APIGatewayProxyEventV2, context: Context): Promise<APIGatewayProxyResultV2>

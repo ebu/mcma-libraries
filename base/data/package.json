@@ -1,6 +1,6 @@
 {
     "name": "@mcma/data",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Node module with helper utils for dealing with data in the EBU MCMA framework",
     "engines": {
         "node": ">=22.0.0"
@@ -30,10 +30,10 @@
     },
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "peerDependencies": {
-        "@mcma/core": "2.0.0"
+        "@mcma/core": "2.1.0"
     },
     "devDependencies": {
-        "@mcma/core": "2.0.0",
+        "@mcma/core": "2.1.0",
         "@types/node": "^22.20.5"
     }
 }
