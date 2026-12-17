@@ -58,13 +58,19 @@ export class ProcessJobAssignmentHelper<T extends Job> {
         this._job.jobOutput = new JobParameterBag(this._jobAssignment.jobOutput);
     }
 
-    validateJob(): void {
+    validateJob(strictInputValidation = false): void {
         if (this._profile.inputParameters) {
             const missingInputParams = [];
-            const jobInputKeys = this._job.jobInput && Object.keys(this._job.jobInput);
-            for (const inputParam of this._profile.inputParameters) {
-                if (!jobInputKeys || !jobInputKeys.includes(inputParam.parameterName)) {
-                    missingInputParams.push(inputParam.parameterName);
+            const input = this.jobInput;
+            for (const { parameterName } of this._profile.inputParameters) {
+                if (!Object.prototype.hasOwnProperty.call(input, parameterName)) {
+                    missingInputParams.push(parameterName);
+                } else if (strictInputValidation) {
+                    const value = input[parameterName];
+                    if (value == null || (typeof value === "string" && !value.trim()) ||
+                        (Array.isArray(value) && value.length === 0)) {
+                        missingInputParams.push(parameterName);
+                    }
                 }
             }
             if (missingInputParams.length > 0) {

@@ -6,11 +6,26 @@ import { WorkerRequest } from "../worker-request.js";
 import { JobProfileHandler } from "./job-profile-handler.js";
 import { ProcessJobProfile } from "./process-job-profile.js";
 
+export interface ProcessJobAssignmentOptions {
+    initialJobStatus?: JobStatus;
+    /** Problem details for exceptions thrown by the profile handler only. */
+    genericErrorType?: string;
+    genericErrorTitle?: string;
+    /** Reject nullish values, blank strings and empty arrays for required inputs. */
+    strictInputValidation?: boolean;
+}
+
 export class ProcessJobAssignmentOperation<T extends Job> {
     private readonly jobType: string;
     private profiles: ProcessJobProfile<T>[] = [];
 
-    constructor(jobType: McmaResourceType<T>, private readonly initialJobStatus: JobStatus = JobStatus.Running, private configVariables = ConfigVariables.getInstance()) {
+    private readonly options: ProcessJobAssignmentOptions;
+
+    constructor(jobType: McmaResourceType<T>, statusOrOptions: JobStatus | ProcessJobAssignmentOptions = JobStatus.Running,
+                private configVariables = ConfigVariables.getInstance()) {
+        this.options = statusOrOptions && typeof statusOrOptions === "object"
+            ? { ...statusOrOptions }
+            : { initialJobStatus: statusOrOptions as JobStatus };
         jobType = Utils.getTypeName(jobType);
         if (!jobType) {
             throw new McmaException("Worker job helper requires a valid job type to be specified.");
@@ -60,7 +75,8 @@ export class ProcessJobAssignmentOperation<T extends Job> {
         try {
             workerRequest.logger?.info("Initializing job helper...");
 
-            await jobAssignmentHelper.initialize(this.initialJobStatus);
+            const { initialJobStatus = JobStatus.Running } = this.options;
+            await jobAssignmentHelper.initialize(initialJobStatus);
 
             if (isFinalJobStatus(jobAssignmentHelper.jobAssignment.status)) {
                 workerRequest.logger?.info(`Skipping handler for job assignment ${jobAssignmentHelper.jobAssignmentDatabaseId} in final state ${jobAssignmentHelper.jobAssignment.status}`);
@@ -78,11 +94,15 @@ export class ProcessJobAssignmentOperation<T extends Job> {
                 return await this.failJobWithMessage(jobAssignmentHelper, workerRequest, "Job profile '" + jobAssignmentHelper.profile.name + "' is not supported.");
             }
 
-            jobAssignmentHelper.validateJob();
+            jobAssignmentHelper.validateJob(this.options.strictInputValidation);
 
             workerRequest.logger?.info("Found handler for job profile '" + jobAssignmentHelper.profile.name + "'");
 
-            await matchedProfile.execute(providers, jobAssignmentHelper, ctx);
+            try {
+                await matchedProfile.execute(providers, jobAssignmentHelper, ctx);
+            } catch (error) {
+                return await this.failJobOnException(jobAssignmentHelper, workerRequest, error, this.options);
+            }
 
             workerRequest.logger?.info("Handler for job profile '" + jobAssignmentHelper.profile.name + "' completed");
         } catch (e) {
@@ -90,17 +110,17 @@ export class ProcessJobAssignmentOperation<T extends Job> {
         }
     }
 
-    private async failJobOnException(jobAssignmentHelper: ProcessJobAssignmentHelper<T>, workerRequest: WorkerRequest, error: any) {
+    private async failJobOnException(jobAssignmentHelper: ProcessJobAssignmentHelper<T>, workerRequest: WorkerRequest, error: any, options?: ProcessJobAssignmentOptions) {
         workerRequest.logger?.error(error);
-        await this.failJobWithMessage(jobAssignmentHelper, workerRequest, error.message);
+        await this.failJobWithMessage(jobAssignmentHelper, workerRequest, error?.message ?? String(error), options);
     }
 
-    private async failJobWithMessage(jobAssignmentHelper: ProcessJobAssignmentHelper<T>, workerRequest: WorkerRequest, message: string) {
+    private async failJobWithMessage(jobAssignmentHelper: ProcessJobAssignmentHelper<T>, workerRequest: WorkerRequest, message: string, options?: ProcessJobAssignmentOptions) {
         workerRequest.logger?.error(message);
         try {
             await jobAssignmentHelper.fail(new ProblemDetail({
-                type: "uri://mcma.ebu.ch/rfc7807/generic-job-failure",
-                title: "Generic job failure",
+                type: options?.genericErrorType?.trim() || "uri://mcma.ebu.ch/rfc7807/generic-job-failure",
+                title: options?.genericErrorTitle?.trim() || "Generic job failure",
                 detail: message
             }));
         } catch (inner) {

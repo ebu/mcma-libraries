@@ -149,3 +149,20 @@ const manager = provider.get();
 Per-call settings override provider defaults. HTTP options merge by field, and Axios merges nested options such as headers. Workers can pass their own `ConfigVariables` to `get()` without losing the provider's HTTP options. Those variables are isolated from process defaults.
 
 An explicit registry URL works without environment variables. When switching to a different registry, specify its auth type explicitly if needed. The previous registry's configured auth type is not carried over. The existing AuthProvider default selection still applies. Direct `new ResourceManager({ httpClientConfig }, authProvider)` construction also supports partial options.
+
+## Job assignment worker options
+
+The existing `new ProcessJobAssignmentOperation(JobType, initialJobStatus, configVariables)` form remains available. You can also pass an options object as the second argument and keep the optional third argument.
+
+```ts
+const operation = new ProcessJobAssignmentOperation(TransformJob, {
+    initialJobStatus: JobStatus.Running,
+    genericErrorType: "urn:example:transform-failure",
+    genericErrorTitle: "Transform failed",
+    strictInputValidation: true
+});
+```
+
+Only exceptions thrown by the profile handler use the configured problem type and title. Each defaults independently to `uri://mcma.ebu.ch/rfc7807/generic-job-failure` and `Generic job failure`. Setup, job type, profile and input validation errors keep the framework defaults. Explicit calls to `helper.fail()` retain their own problem details. Wrappers used solely to customize the handler fallback can be removed.
+
+By default, required inputs are checked for presence only. Strict validation also rejects null, undefined, blank strings and empty arrays. Zero and false remain valid. With this option enabled, handlers can omit equivalent empty-value checks. Keep domain-specific validation. Standalone helper users can call `validateJob(true)`.
