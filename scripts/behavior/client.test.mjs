@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AccessTokenAuthenticator, AuthProvider, HttpClient, McmaApiKeyAuthenticator, ResourceManager } from '@mcma/client';
-import { LogEvent, Logger, McmaException, Utils } from '@mcma/core';
+import { AccessTokenAuthenticator, AuthProvider, HttpClient, McmaApiKeyAuthenticator, ResourceManager, ResourceManagerProvider } from '@mcma/client';
+import { ConfigVariables, LogEvent, Logger, McmaException, Utils } from '@mcma/core';
 import { serve, httpConfig } from './http-fixture.mjs';
 
 test('HTTP requests resolve the URL before signing and transmit tracker and JSON data', async t => {
@@ -281,4 +281,48 @@ test('AWS region errors and resource lookup errors omit query credentials', asyn
         assert.doesNotMatch(error.stack, /secret-query/);
         return true;
     });
+});
+
+test('partial provider and direct manager options inherit registry configuration', async t => {
+    const fixture = await serve(t, () => ({ status: 403 }));
+    const variables = new ConfigVariables({ MCMA_SERVICE_REGISTRY_URL: fixture.url + '/registry/',
+        MCMA_SERVICE_REGISTRY_AUTH_TYPE: 'registry' });
+    t.mock.method(ConfigVariables, 'getInstance', () => variables);
+    const auth = new AuthProvider().add('registry', { async sign(request) { request.headers = { 'x-signed': 'yes' }; } });
+    let sanitized = 0;
+    const options = { httpClientConfig: { ...httpConfig, sanitizeHeadersOnError(config) { sanitized++; return config; } } };
+    const provider = new ResourceManagerProvider(auth, options);
+    for (const manager of [provider.get(), provider.get(variables), new ResourceManager(options, auth)]) {
+        await assert.rejects(manager.init(), /Failed to initialize/);
+    }
+    assert.equal(sanitized, 3);
+    assert.deepEqual(fixture.requests.map(r => [r.url, r.headers['x-signed']]),
+        Array(3).fill(['/registry/services', 'yes']));
+});
+
+test('worker variables and nested HTTP overrides preserve provider settings', async t => {
+    const fixture = await serve(t, () => ({ body: { results: [] } }));
+    const defaults = Object.freeze({ serviceRegistryUrl: fixture.url + '/default/',
+        httpClientConfig: { maxAttempts: 1, axiosConfig: { proxy: false, headers: { 'x-base': 'base', 'x-mode': 'default' } } } });
+    const provider = new ResourceManagerProvider(new AuthProvider(), defaults);
+    t.mock.method(ConfigVariables, 'getInstance', () => { throw Error('unexpected environment lookup'); });
+    await provider.get({ httpClientConfig: { axiosConfig: { headers: { 'x-mode': 'override' } } } }).init();
+    await provider.get(new ConfigVariables({ MCMA_SERVICE_REGISTRY_URL: fixture.url + '/worker' })).init();
+    await provider.get().init();
+    assert.deepEqual(fixture.requests.map(r => [r.url, r.headers['x-base'], r.headers['x-mode']]), [
+        ['/default/services', 'base', 'override'], ['/worker/services', 'base', 'default'],
+        ['/default/services', 'base', 'default']
+    ]);
+    assert.equal(defaults.serviceRegistryUrl, fixture.url + '/default/');
+});
+
+test('explicit variables remain isolated and changing registry drops the previous auth type', async t => {
+    const fixture = await serve(t, () => ({ body: { results: [] } }));
+    const auth = new AuthProvider().add('private', { async sign() { throw Error('unexpected signer'); } });
+    t.mock.method(ConfigVariables, 'getInstance', () => { throw Error('unexpected environment lookup'); });
+    const provider = new ResourceManagerProvider(auth, { serviceRegistryUrl: 'https://example.invalid',
+        serviceRegistryAuthType: 'private', httpClientConfig: httpConfig });
+    await provider.get({ serviceRegistryUrl: fixture.url }).init();
+    assert.equal(fixture.requests.length, 1);
+    assert.throws(() => new ResourceManagerProvider(auth).get(new ConfigVariables({})), /MCMA_SERVICE_REGISTRY_URL/);
 });

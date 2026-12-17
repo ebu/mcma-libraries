@@ -134,3 +134,18 @@ By default, the first matching path in each group determines the permitted metho
 Set `matchMode: "any"` in the middleware constructor only when permissions should be additive. A later broad rule with `ANY` can then grant methods omitted by a more specific rule. This also applies to public rules.
 
 Rules are compiled together on first use and cached for the middleware instance. Invalid expressions prevent authorization until a valid configuration loads. Recreate the instance to reload a successfully cached configuration.
+
+## Partial resource manager configuration
+
+Supply just the HTTP settings you want to change. The registry URL and authentication type come from configuration variables when no URL is supplied.
+
+```ts
+const provider = new ResourceManagerProvider(authProvider, {
+    httpClientConfig: { maxAttempts: 2, retryInterval: 1000 }
+});
+const manager = provider.get();
+```
+
+Per-call settings override provider defaults. HTTP options merge by field, and Axios merges nested options such as headers. Workers can pass their own `ConfigVariables` to `get()` without losing the provider's HTTP options. Those variables are isolated from process defaults.
+
+An explicit registry URL works without environment variables. When switching to a different registry, specify its auth type explicitly if needed. The previous registry's configured auth type is not carried over. The existing AuthProvider default selection still applies. Direct `new ResourceManager({ httpClientConfig }, authProvider)` construction also supports partial options.
