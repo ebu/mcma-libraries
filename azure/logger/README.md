@@ -42,12 +42,6 @@ Use `AppTraces` and `Message`/`SeverityLevel`/`OperationId` when querying the wo
 
 Before adopting it, validate live HTTP/queue/timer logs, operation correlation, tracker queries, error severity, and concurrent invocations in Azure. Local tests cannot establish host-side ingestion or delivery.
 
-## Optional SDK logger
+## Migrating from the retired SDK logger
 
-For the previous SDK behavior, explicitly install a compatible `applicationinsights` 3.x package and change the import:
-
-```typescript
-import { AppInsightsLoggerProvider } from "@mcma/azure-logger/application-insights";
-```
-
-This subpath retains the existing SDK setup/start behavior when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set, custom trace properties, and `flush()`. The SDK is an optional peer dependency; the default Functions logger does not require it. The old root-level SDK exports and undocumented deep imports are no longer available in 2.0.0.
+The `@mcma/azure-logger/application-insights` export has been removed. Replace `AppInsightsLoggerProvider` with `AzureFunctionsLoggerProvider` from `@mcma/azure-logger`, wrap each invocation in `runWithContext` as shown above, and remove calls to `flush()`. Keep the host connection string configured. Remove the `applicationinsights` package if nothing else in your app uses it. Applications outside Azure Functions need their own logging provider.

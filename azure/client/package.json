@@ -11,9 +11,6 @@
     "files": [
         "dist"
     ],
-    "scripts": {
-        "test": "jasmine"
-    },
     "repository": {
         "type": "git",
         "url": "git+https://github.com/ebu/mcma-libraries.git",
@@ -31,10 +28,8 @@
     },
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "dependencies": {
-        "@azure/identity": "^4.14.0",
-        "@azure/msal-common": "^16.14.2",
-        "@azure/msal-node": "^7.1.0",
-        "jsbn": "^1.1.0"
+        "@azure/identity": "^4.14.1",
+        "@azure/msal-node": "^7.2.4"
     },
     "peerDependencies": {
         "@mcma/client": "2.1.0",
@@ -45,7 +40,6 @@
         "@mcma/client": "2.1.0",
         "@mcma/core": "2.1.0",
         "@mcma/encryption": "2.1.0",
-        "@types/jsbn": "^1.2.33",
-        "@types/node": "^22.20.5"
+        "@types/node": "^22.20.8"
     }
 }
