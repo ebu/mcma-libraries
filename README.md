@@ -166,3 +166,25 @@ const operation = new ProcessJobAssignmentOperation(TransformJob, {
 Only exceptions thrown by the profile handler use the configured problem type and title. Each defaults independently to `uri://mcma.ebu.ch/rfc7807/generic-job-failure` and `Generic job failure`. Setup, job type, profile and input validation errors keep the framework defaults. Explicit calls to `helper.fail()` retain their own problem details. Wrappers used solely to customize the handler fallback can be removed.
 
 By default, required inputs are checked for presence only. Strict validation also rejects null, undefined, blank strings and empty arrays. Zero and false remain valid. With this option enabled, handlers can omit equivalent empty-value checks. Keep domain-specific validation. Standalone helper users can call `validateJob(true)`.
+
+## Handling ProcessCancel
+
+Services that support cancellation can replace their custom `ProcessCancel` registration with `worker.addOperation(new ProcessCancelOperation())` from `@mcma/worker`. Keep sending `input.jobAssignmentDatabaseId`. Without a hook, cancellation requires no job or profile lookup.
+
+If the backend needs a stop request, move that work into the hook and remove the old registration. For example, with a service-defined `stopBackendWork` function:
+
+```ts
+import { ProcessCancelOperation } from "@mcma/worker";
+
+worker.addOperation(new ProcessCancelOperation({
+    async onCancel(providers, helper, ctx) {
+        await stopBackendWork(helper.jobAssignmentDatabaseId, ctx);
+    }
+}));
+```
+
+The hook receives an initialized helper. Leave the status update and notification to the operation. It preserves stored output and sends a notification when an endpoint is configured and the transition to Canceled succeeds. Final assignments are skipped. If another worker finishes the assignment during the hook, that final state wins.
+
+By default, the operation logs a hook failure without including the exception and still attempts cancellation. Set `onCancelError: "throw"` to propagate the failure and leave the status unchanged for a retry. Job and profile lookup, database and notification errors propagate independently. A notification failure after a successful write leaves the assignment Canceled, so replaying the operation will skip it.
+
+Keep backend stop requests idempotent. A separate per-assignment mutex serializes cancellation hooks, but a crash or expired lock can cause a repeat. Conditional write retries do not rerun the hook.
