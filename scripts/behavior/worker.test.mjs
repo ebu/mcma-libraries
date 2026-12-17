@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ConfigVariables, JobStatus } from '@mcma/core';
-import { ProcessJobAssignmentHelper, ProcessJobAssignmentOperation } from '@mcma/worker';
+import { Worker, WorkerRequest, ProcessCancelOperation, ProcessJobAssignmentHelper, ProcessJobAssignmentOperation } from '@mcma/worker';
 
 const id = '/job-assignments/1';
 function fixture(status = JobStatus.Running) {
@@ -27,7 +27,7 @@ function fixture(status = JobStatus.Running) {
     const helper = () => new ProcessJobAssignmentHelper(table, manager, request);
     const execute = (handler, options = JobStatus.Running) => new ProcessJobAssignmentOperation('Job', options,
         new ConfigVariables({ MCMA_TABLE_NAME: 'jobs' })).addProfile('copy', handler).execute(providers, request);
-    return { state, helper, execute, table, manager };
+    return { state, helper, execute, table, manager, providers };
 }
 
 for (const status of ['Canceled', 'Completed', 'Failed']) test(status + ' is immutable, including on delayed invocation', async () => {
@@ -201,4 +201,97 @@ test('legacy validation accepts present empty values and strict mode accepts zer
         await execute(async (_, helper) => helper.complete(), options);
         assert.equal(state.stored.status, 'Completed');
     }
+});
+
+function cancelFixture(options, status) {
+    const f = fixture(status);
+    const errors = [];
+    let tail = Promise.resolve();
+    f.table.createMutex = ({ name }) => {
+        assert.equal(name, 'mcma-worker-cancel/%2Fjob-assignments%2F1');
+        let release;
+        return {
+            lock() {
+                const previous = tail;
+                tail = new Promise(resolve => { release = resolve; });
+                return previous;
+            },
+            unlock() { release(); }
+        };
+    };
+    const operation = new ProcessCancelOperation(options, new ConfigVariables({ MCMA_TABLE_NAME: 'jobs' }));
+    const worker = new Worker(f.providers).addOperation(operation);
+    const request = new WorkerRequest({ operationName: 'ProcessCancel', input: { jobAssignmentDatabaseId: id } });
+    const cancel = ctx => worker.doWork(request, ctx);
+    request.logger = { info() {}, debug() {}, error(...args) { errors.push(args); } };
+    return { ...f, errors, cancel, operation, request };
+}
+
+test('ProcessCancel handles concurrent requests with one write and notification, without loading the job', async () => {
+    const { state, cancel, manager, operation, providers } = cancelFixture();
+    manager.get = assert.fail;
+    assert.equal(await operation.accepts(providers, { operationName: 'ProcessJobAssignment' }), false);
+    await Promise.all([cancel(), cancel()]);
+    assert.equal(state.stored.status, JobStatus.Canceled);
+    assert.deepEqual(state.stored.jobOutput, { value: 'original' });
+    assert.equal(state.writes, 1);
+    assert.deepEqual(state.notifications, [JobStatus.Canceled]);
+});
+
+test('ProcessCancel skips final assignments before fetching the job or invoking the hook', async () => {
+    for (const status of [JobStatus.Completed, JobStatus.Failed, JobStatus.Canceled]) {
+        const { state, cancel, manager } = cancelFixture({ onCancel: assert.fail, onCancelError: 'throw' }, status);
+        manager.get = assert.fail;
+        await cancel();
+        assert.equal(state.writes, 0);
+        assert.deepEqual(state.notifications, []);
+    }
+});
+
+test('ProcessCancel serializes duplicate hooks and preserves concurrent output', async () => {
+    let calls = 0;
+    const ctx = {};
+    const { providers, state, cancel } = cancelFixture({
+        onCancelError: 'throw',
+        async onCancel(p, helper, context) {
+            calls++;
+            assert.equal(p, providers);
+            assert.equal(context, ctx);
+            assert.equal(helper.profile.name, 'copy');
+            assert.equal(helper.jobAssignment.status, JobStatus.Running);
+            state.stored = { ...state.stored, jobOutput: { value: 'updated' } };
+        }
+    });
+    await Promise.all([cancel(ctx), cancel(ctx)]);
+    assert.equal(calls, 1);
+    assert.equal(state.stored.jobOutput.value, 'updated');
+    assert.deepEqual(state.notifications, [JobStatus.Canceled]);
+});
+
+test('ProcessCancel logs hook failure without exposing the exception and still cancels', async () => {
+    const { cancel, errors, state } = cancelFixture({ async onCancel() { throw Error('secret'); } });
+    await cancel();
+    assert.equal(errors.length, 1);
+    assert.doesNotMatch(JSON.stringify(errors), /secret/);
+    assert.equal(state.stored.status, JobStatus.Canceled);
+    assert.deepEqual(state.notifications, [JobStatus.Canceled]);
+});
+
+test('ProcessCancel can propagate hook failure and release the lock for retry', async () => {
+    let attempts = 0;
+    const { cancel, state, operation, providers, request } = cancelFixture({
+        onCancelError: 'throw', async onCancel() { if (!attempts++) throw Error('unavailable'); }
+    });
+    await assert.rejects(operation.execute(providers, request), /unavailable/);
+    assert.equal(state.stored.status, JobStatus.Running);
+    assert.equal(state.writes, 0);
+    await cancel();
+    assert.deepEqual(state.notifications, [JobStatus.Canceled]);
+});
+
+test('ProcessCancel respects completion during the backend hook', async () => {
+    const { cancel, state, helper } = cancelFixture({ onCancelError: 'throw', async onCancel() { await helper().complete(); } });
+    await cancel();
+    assert.equal(state.stored.status, JobStatus.Completed);
+    assert.deepEqual(state.notifications, [JobStatus.Completed]);
 });

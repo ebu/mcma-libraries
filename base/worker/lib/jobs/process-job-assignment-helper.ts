@@ -51,6 +51,18 @@ export class ProcessJobAssignmentHelper<T extends Job> {
             this._jobAssignment = (await this.readSnapshot()).document;
         }
 
+        await this.loadJobAndProfile();
+    }
+
+    /** Skip remote job and profile lookups for an already final assignment. */
+    async initializeForCancel(): Promise<boolean> {
+        this._jobAssignment = (await this.readSnapshot()).document;
+        if (isFinalJobStatus(this._jobAssignment.status)) return false;
+        await this.loadJobAndProfile();
+        return true;
+    }
+
+    private async loadJobAndProfile() {
         this._job = await this.resourceManager.get<T>(this._jobAssignment.jobId);
         this._profile = await this.resourceManager.get<JobProfile>(this._job.jobProfileId);
 

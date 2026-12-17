@@ -2,6 +2,8 @@
 
 ## 2.1.0 (unreleased)
 
+- Added opt-in ProcessCancelOperation to @mcma/worker with an optional backend cancellation hook. Final assignments stay unchanged. Hook failures are logged and cancellation proceeds by default.
+
 - Worker profile handlers can customize fallback problem types and titles through ProcessJobAssignmentOperation options. Framework failures retain their existing defaults.
 - Opt into strictInputValidation to reject nullish required inputs, blank strings and empty arrays. Existing presence-only validation remains the default.
 
