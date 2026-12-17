@@ -136,7 +136,7 @@ function smokeTest(items, entries) {
     fs.writeFileSync(path.join(fixture, 'package-lock.json'), JSON.stringify(lock, null, 2));
     console.log(npm(['ci', '--prefer-offline', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], fixture));
     assert.ok(!fs.existsSync(path.join(fixture, 'node_modules/applicationinsights')),
-        'The default release consumer must not install the optional Application Insights SDK');
+        'The release consumer must not install the Application Insights SDK');
     for (const entry of entries) {
         const installed = path.join(fixture, 'node_modules', entry.name);
         assert.ok(!fs.lstatSync(installed).isSymbolicLink(), 'Consumer must use tarballs, not workspace links');

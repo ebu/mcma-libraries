@@ -32,7 +32,7 @@
     },
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "dependencies": {
-        "@aws-sdk/client-cloudwatch-logs": "^3.1152.0",
+        "@aws-sdk/client-cloudwatch-logs": "^3.1192.0",
         "uuid": "^14.0.3"
     },
     "peerDependencies": {
@@ -40,6 +40,6 @@
     },
     "devDependencies": {
         "@mcma/core": "2.1.0",
-        "@types/node": "^22.20.5"
+        "@types/node": "^22.20.8"
     }
 }

@@ -2,6 +2,9 @@
 
 ## 2.1.0 (unreleased)
 
+- **Breaking change** — Removed `@mcma/azure-logger/application-insights`. Use the [native Azure Functions logger](azure/logger/README.md) instead.
+- Updated cloud SDKs and HTTP dependencies and removed unused dependencies and redundant peers. Google HTTP Functions applications that use `@google-cloud/functions-framework` must declare it directly.
+
 - Added opt-in ProcessCancelOperation to @mcma/worker with an optional backend cancellation hook. Final assignments stay unchanged. Hook failures are logged and cancellation proceeds by default.
 
 - Worker profile handlers can customize fallback problem types and titles through ProcessJobAssignmentOperation options. Framework failures retain their existing defaults.

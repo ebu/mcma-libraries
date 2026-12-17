@@ -1,7 +1,7 @@
 {
     "name": "@mcma/azure-logger",
     "version": "2.1.0",
-    "description": "Azure Functions host logging with optional Application Insights SDK integration",
+    "description": "Azure Functions invocation-context logging for MCMA",
     "engines": {
         "node": ">=22.0.0"
     },
@@ -12,10 +12,6 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
-        },
-        "./application-insights": {
-            "types": "./dist/application-insights.d.ts",
-            "import": "./dist/application-insights.js"
         }
     },
     "files": [
@@ -41,18 +37,11 @@
     },
     "homepage": "https://github.com/ebu/mcma-libraries#readme",
     "peerDependencies": {
-        "@mcma/core": "2.1.0",
-        "applicationinsights": "^3.17.0"
-    },
-    "peerDependenciesMeta": {
-        "applicationinsights": {
-            "optional": true
-        }
+        "@mcma/core": "2.1.0"
     },
     "devDependencies": {
-        "applicationinsights": "^3.17.0",
-        "@azure/functions": "^4.16.5",
+        "@azure/functions": "^4.17.1",
         "@mcma/core": "2.1.0",
-        "@types/node": "^22.20.5"
+        "@types/node": "^22.20.8"
     }
 }
