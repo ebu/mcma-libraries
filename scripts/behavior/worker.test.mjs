@@ -25,7 +25,7 @@ function fixture(status = JobStatus.Running) {
     const request = { input: { jobAssignmentDatabaseId: id } };
     const providers = { dbTableProvider: { get: async () => table }, resourceManagerProvider: { get: () => manager } };
     const helper = () => new ProcessJobAssignmentHelper(table, manager, request);
-    const execute = handler => new ProcessJobAssignmentOperation('Job', JobStatus.Running,
+    const execute = (handler, options = JobStatus.Running) => new ProcessJobAssignmentOperation('Job', options,
         new ConfigVariables({ MCMA_TABLE_NAME: 'jobs' })).addProfile('copy', handler).execute(providers, request);
     return { state, helper, execute, table, manager };
 }
@@ -156,4 +156,49 @@ test('Firestore converts the document fields from the SDK snapshot', async () =>
     const converter = new FirestoreMcmaDataConverter();
     const snapshot = { data: () => ({ status: 'Canceled', dateModified: new Date(0) }) };
     assert.equal(converter.fromFirestore(snapshot).status, 'Canceled');
+});
+
+const defaultType = 'uri://mcma.ebu.ch/rfc7807/generic-job-failure';
+const customFailure = { genericErrorType: 'urn:test:copy', genericErrorTitle: 'Copy failed' };
+
+test('handler exceptions use configured problem details and initial status or legacy defaults', async () => {
+    for (const options of [JobStatus.Running, { ...customFailure, initialJobStatus: JobStatus.Queued },
+        { genericErrorTitle: 'Custom title' }]) {
+        const { state, execute } = fixture('New');
+        await execute(async () => { throw Error('backend unavailable'); }, options);
+        assert.deepEqual(state.notifications, [options.initialJobStatus ?? 'Running', 'Failed']);
+        assert.equal(state.stored.error.type, options.genericErrorType ?? defaultType);
+        assert.equal(state.stored.error.title, options.genericErrorTitle ?? 'Generic job failure');
+        assert.equal(state.stored.error.detail, 'backend unavailable');
+    }
+});
+
+function inputFixture(jobInput, required) {
+    const f = fixture('New');
+    f.manager.get = async key => key === 'job'
+        ? { '@type': 'Job', jobProfileId: 'profile', jobInput }
+        : { name: 'copy', inputParameters: required.map(parameterName => ({ parameterName })) };
+    return f;
+}
+
+test('strict validation lists empty required inputs without changing framework error types', async () => {
+    const input = { subject: '', text: '   ', recipients: [], a: null, b: undefined, count: 0, flag: false };
+    const { state, execute } = inputFixture(input, [...Object.keys(input), 'missing']);
+    let calls = 0;
+    await execute(async () => { calls++; }, { ...customFailure, strictInputValidation: true });
+    assert.equal(calls, 0);
+    assert.deepEqual(state.notifications, ['Running', 'Failed']);
+    assert.equal(state.stored.error.type, defaultType);
+    assert.equal(state.stored.error.title, 'Generic job failure');
+    assert.equal(state.stored.error.detail,
+        'One or more required input parameters are missing from the job: subject, text, recipients, a, b, missing');
+});
+
+test('legacy validation accepts present empty values and strict mode accepts zero and false', async () => {
+    for (const [options, input] of [[JobStatus.Running, { a: '', b: [], c: null, d: undefined }],
+        [{ strictInputValidation: true }, { count: 0, flag: false, text: ' hello ', items: [0] }]]) {
+        const { state, execute } = inputFixture(input, Object.keys(input));
+        await execute(async (_, helper) => helper.complete(), options);
+        assert.equal(state.stored.status, 'Completed');
+    }
 });

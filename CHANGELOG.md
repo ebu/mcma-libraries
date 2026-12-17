@@ -2,6 +2,9 @@
 
 ## 2.1.0 (unreleased)
 
+- Worker profile handlers can customize fallback problem types and titles through ProcessJobAssignmentOperation options. Framework failures retain their existing defaults.
+- Opt into strictInputValidation to reject nullish required inputs, blank strings and empty arrays. Existing presence-only validation remains the default.
+
 - ResourceManager and ResourceManagerProvider accept partial configuration. Worker registry variables retain provider HTTP defaults, and per-call HTTP options merge with those defaults without changing caller-owned configuration.
 
 - Security: API key rules could authorize unintended paths through substring matches. Rules now match full paths and only configured keys qualify for shared authenticated permissions. Review prefix patterns before upgrading. First-match order is preserved within each group. Set `matchMode: "any"` to opt into additive permissions. Method lists now accept multiple HTTP methods.
